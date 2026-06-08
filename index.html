@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>倒计时工具</title>
+<style>
+/* ===== CSS Variables & Reset ===== */
+:root {
+  --ios-bg: #F2F2F7;
+  --ios-card: #FFFFFF;
+  --ios-card-secondary: #F9F9FB;
+  --ios-separator: #E5E5EA;
+  --ios-text: #1C1C1E;
+  --ios-text-secondary: #8E8E93;
+  --ios-text-tertiary: #C7C7CC;
+  --ios-blue: #007AFF;
+  --ios-blue-light: #E8F2FF;
+  --ios-red: #FF3B30;
+  --ios-red-light: #FFEBEA;
+  --ios-orange: #FF9500;
+  --ios-orange-light: #FFF3E0;
+  --ios-green: #34C759;
+  --ios-green-light: #E8F8ED;
+  --ios-purple: #AF52DE;
+  --ios-yellow: #FFCC00;
+  --ios-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --ios-shadow-lg: 0 4px 16px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
+  --ios-radius: 14px;
+  --ios-radius-sm: 10px;
+  --ios-radius-xs: 8px;
+  --sidebar-col1-width: 200px;
+  --sidebar-col2-width: 260px;
+  --menu-height: 48px;
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--ios-bg);
+  color: var(--ios-text);
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit; border: none; background: none; cursor: pointer;
+  color: inherit; font-size: inherit; -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea, select {
+  font-family: inherit; font-size: inherit; border: none; outline: none; background: none;
+}
+
+/* ===== Layout ===== */
+#app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+
+/* ===== Menu Bar ===== */
+#menu-bar {
+  height: var(--menu-height); display: flex; align-items: center; padding: 0 20px;
+  background: rgba(255,255,255,0.72); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--ios-separator); z-index: 100; flex-shrink: 0;
+}
+.menu-btn { font-size: 14px; font-weight: 500; color: var(--ios-blue); padding: 6px 14px; border-radius: 20px; transition: background var(--transition-fast); }
+.menu-btn:hover { background: var(--ios-blue-light); }
+.menu-btn:active { opacity: 0.6; }
+#menu-title { flex: 1; text-align: center; font-size: 16px; font-weight: 600; color: var(--ios-text); }
+
+/* ===== Main Content ===== */
+#main-content { display: flex; flex: 1; overflow: hidden; }
+
+/* ===== Sidebar Column 1 - Groups ===== */
+#sidebar-col1 {
+  width: var(--sidebar-col1-width); flex-shrink: 0;
+  background: rgba(255,255,255,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-right: 1px solid var(--ios-separator); display: flex; flex-direction: column; overflow: hidden;
+}
+#groups-header { padding: 12px 12px 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--ios-text-secondary); letter-spacing: 0.5px; }
+#groups-list { flex: 1; overflow-y: auto; padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+#groups-list::-webkit-scrollbar { width: 0; }
+
+.add-group-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px;
+  border: 2px dashed var(--ios-text-tertiary); border-radius: var(--ios-radius-sm);
+  color: var(--ios-text-tertiary); font-size: 22px; transition: all var(--transition-fast); flex-shrink: 0; order: -1;
+}
+.add-group-btn:hover { border-color: var(--ios-blue); color: var(--ios-blue); background: var(--ios-blue-light); }
+.add-group-btn:active { transform: scale(0.97); }
+
+.group-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: var(--ios-card); border-radius: var(--ios-radius-sm); cursor: pointer;
+  transition: all var(--transition-fast); box-shadow: var(--ios-shadow); position: relative;
+}
+.group-card:hover { box-shadow: var(--ios-shadow-lg); transform: translateY(-1px); }
+.group-card:active { transform: scale(0.98); }
+.group-card.selected { background: var(--ios-blue-light); box-shadow: 0 0 0 2px var(--ios-blue); }
+.group-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; color: #fff; font-weight: 600; }
+.group-info { flex: 1; min-width: 0; }
+.group-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-duration { font-size: 11px; color: var(--ios-text-secondary); margin-top: 2px; }
+.group-actions-trigger { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--ios-text-secondary); opacity: 0; transition: all var(--transition-fast); flex-shrink: 0; }
+.group-card:hover .group-actions-trigger { opacity: 1; }
+.group-actions-trigger:hover { background: var(--ios-separator); }
+
+.group-actions-menu {
+  position: absolute; right: 8px; bottom: -8px; transform: translateY(100%);
+  background: var(--ios-card); border-radius: var(--ios-radius-xs); box-shadow: var(--ios-shadow-lg);
+  padding: 4px; z-index: 200; display: none; min-width: 100px;
+}
+.group-actions-menu.show { display: block; }
+.group-action-item { display: block; width: 100%; text-align: left; padding: 8px 14px; font-size: 13px; border-radius: 6px; transition: background var(--transition-fast); }
+.group-action-item:hover { background: var(--ios-bg); }
+.group-action-item.danger { color: var(--ios-red); }
+
+/* ===== Sidebar Column 2 - Modules (redesigned) ===== */
+#sidebar-col2 {
+  width: var(--sidebar-col2-width); flex-shrink: 0;
+  background: rgba(255,255,255,0.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-right: 1px solid var(--ios-separator); display: flex; flex-direction: column; overflow: hidden;
+  transition: opacity var(--transition-normal);
+}
+#sidebar-col2.empty { opacity: 0.4; pointer-events: none; }
+
+#modules-header {
+  padding: 12px 14px 8px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+  color: var(--ios-text-secondary); letter-spacing: 0.5px; display: flex; align-items: center; justify-content: space-between;
+}
+#modules-header-actions { display: flex; gap: 4px; }
+.module-header-btn { font-size: 12px; color: var(--ios-blue); padding: 4px 8px; border-radius: 12px; font-weight: 500; transition: background var(--transition-fast); }
+.module-header-btn:hover { background: var(--ios-blue-light); }
+
+#modules-list { flex: 1; overflow-y: auto; padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 4px; }
+#modules-list::-webkit-scrollbar { width: 0; }
+#modules-empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--ios-text-tertiary); font-size: 13px; text-align: center; padding: 20px; }
+
+.add-module-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-height: 36px; border: 1.5px dashed var(--ios-text-tertiary);
+  border-radius: var(--ios-radius-xs); color: var(--ios-text-secondary); font-size: 13px;
+  transition: all var(--transition-fast); flex-shrink: 0; margin-top: 4px;
+}
+.add-module-btn:hover { border-color: var(--ios-blue); color: var(--ios-blue); background: var(--ios-blue-light); }
+.add-module-btn:active { transform: scale(0.98); }
+
+/* Module card - redesigned with color accent bar */
+.module-card {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  background: var(--ios-card); border-radius: var(--ios-radius-xs); cursor: pointer;
+  transition: all var(--transition-fast); box-shadow: var(--ios-shadow); position: relative;
+  border-left: 3px solid transparent; overflow: hidden;
+}
+.module-card:hover { box-shadow: var(--ios-shadow-lg); }
+.module-card:active { transform: scale(0.98); }
+.module-card.current {
+  background: #E8F2FF; border-left-color: var(--ios-blue);
+  box-shadow: 0 0 0 1px rgba(0,122,255,0.25);
+}
+.module-card.completed { opacity: 0.5; }
+.module-card.multi-select-mode { padding-left: 6px; }
+
+.module-checkbox {
+  display: none; width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid var(--ios-text-tertiary); flex-shrink: 0;
+  align-items: center; justify-content: center; font-size: 10px; color: #fff;
+  transition: all var(--transition-fast);
+}
+.module-card.multi-select-mode .module-checkbox { display: flex; }
+.module-card.selected .module-checkbox { background: var(--ios-blue); border-color: var(--ios-blue); }
+
+.module-accent {
+  width: 4px; height: 32px; border-radius: 2px; flex-shrink: 0;
+  background: var(--ios-text-tertiary); transition: background var(--transition-fast);
+}
+.module-card.current .module-accent { background: var(--ios-blue); }
+.module-card.active-child .module-accent { background: var(--ios-green); }
+
+.module-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; background: var(--ios-bg); }
+
+.module-info { flex: 1; min-width: 0; }
+.module-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.module-meta { font-size: 10px; color: var(--ios-text-secondary); margin-top: 1px; display: flex; gap: 8px; align-items: center; }
+
+.module-badge {
+  font-size: 10px; padding: 1px 6px; border-radius: 8px; font-weight: 500;
+  background: var(--ios-bg); color: var(--ios-text-secondary);
+}
+
+.module-duration-display {
+  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--ios-text-secondary); flex-shrink: 0; min-width: 48px; text-align: right;
+}
+
+.module-audio-indicator {
+  font-size: 10px; flex-shrink: 0; opacity: 0.6;
+}
+
+.module-actions-trigger {
+  width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 12px; color: var(--ios-text-secondary);
+  opacity: 0; transition: all var(--transition-fast); flex-shrink: 0;
+}
+.module-card:hover .module-actions-trigger { opacity: 1; }
+.module-card.multi-select-mode .module-actions-trigger { display: none; }
+.module-actions-trigger:hover { background: var(--ios-separator); }
+
+.module-actions-menu {
+  position: absolute; right: 8px; bottom: -8px; transform: translateY(100%);
+  background: var(--ios-card); border-radius: var(--ios-radius-xs); box-shadow: var(--ios-shadow-lg);
+  padding: 4px; z-index: 200; display: none; min-width: 100px;
+}
+.module-actions-menu.show { display: block; }
+.module-action-item { display: block; width: 100%; text-align: left; padding: 8px 14px; font-size: 13px; border-radius: 6px; transition: background var(--transition-fast); }
+.module-action-item:hover { background: var(--ios-bg); }
+.module-action-item.danger { color: var(--ios-red); }
+.module-action-item.star { color: var(--ios-yellow); }
+
+/* Grouped modules: indent children */
+.module-card.child-module {
+  margin-left: 16px; border-left-style: dashed; border-left-color: var(--ios-separator);
+  background: var(--ios-card-secondary);
+}
+.module-group-header {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: rgba(175,82,222,0.08); border-radius: var(--ios-radius-xs);
+  margin: 4px 0 2px; font-size: 11px; font-weight: 600; color: var(--ios-purple);
+}
+
+/* Multi-select bar */
+#multi-select-bar { display: none; padding: 8px 10px; background: rgba(255,255,255,0.9); backdrop-filter: blur(10px); border-top: 1px solid var(--ios-separator); gap: 8px; }
+#multi-select-bar.active { display: flex; }
+.msb-btn { flex: 1; padding: 8px; border-radius: var(--ios-radius-xs); font-size: 12px; font-weight: 500; text-align: center; transition: all var(--transition-fast); }
+.msb-btn.primary { background: var(--ios-blue); color: #fff; }
+.msb-btn.primary:hover { opacity: 0.85; }
+.msb-btn.cancel { background: var(--ios-bg); color: var(--ios-text-secondary); }
+.msb-btn.cancel:hover { background: var(--ios-separator); }
+
+/* ===== Clock Area ===== */
+#clock-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; min-width: 0; }
+
+#clock-container {
+  position: relative;
+  width: min(420px, calc(100vw - var(--sidebar-col1-width) - var(--sidebar-col2-width) - 80px));
+  aspect-ratio: 1; max-height: 70vh;
+}
+
+#clock-svg { width: 100%; height: 100%; }
+.clock-bg-circle { fill: none; stroke: var(--ios-separator); stroke-width: 6; }
+.clock-progress-ring { fill: none; stroke: var(--ios-blue); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.3s linear, stroke var(--transition-normal); }
+.clock-progress-ring.warning { stroke: var(--ios-orange); }
+.clock-progress-ring.danger { stroke: var(--ios-red); }
+.clock-tick { stroke: var(--ios-text-tertiary); stroke-width: 1; }
+.clock-tick.major { stroke: var(--ios-text-secondary); stroke-width: 2; }
+
+#clock-digital {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;
+}
+#clock-time {
+  font-size: 64px; font-weight: 200; font-variant-numeric: tabular-nums;
+  letter-spacing: -2px; color: var(--ios-text); line-height: 1;
+}
+#clock-time.warning { color: var(--ios-orange); }
+#clock-time.danger { color: var(--ios-red); }
+
+#clock-module-label {
+  font-size: 13px; color: var(--ios-text-secondary); margin-top: 6px; font-weight: 400;
+  max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#clock-progress-info {
+  font-size: 11px; color: var(--ios-text-tertiary); margin-top: 2px;
+}
+
+#clock-controls { display: flex; align-items: center; gap: 24px; margin-top: 28px; }
+.clock-ctrl-btn {
+  width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 18px; background: var(--ios-card);
+  box-shadow: var(--ios-shadow); transition: all var(--transition-fast); color: var(--ios-text);
+}
+.clock-ctrl-btn:hover { box-shadow: var(--ios-shadow-lg); transform: scale(1.05); }
+.clock-ctrl-btn:active { transform: scale(0.95); }
+.clock-ctrl-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+#btn-play-pause {
+  width: 64px; height: 64px; font-size: 24px; background: var(--ios-blue); color: #fff;
+  box-shadow: 0 2px 12px rgba(0,122,255,0.35);
+}
+#btn-play-pause:hover { box-shadow: 0 4px 20px rgba(0,122,255,0.45); transform: scale(1.08); }
+
+#btn-stop {
+  width: 48px; height: 48px; font-size: 20px; background: var(--ios-card);
+  color: var(--ios-red); box-shadow: var(--ios-shadow);
+}
+#btn-stop:hover { box-shadow: var(--ios-shadow-lg); background: var(--ios-red-light); }
+
+#clock-progress-bar-wrap {
+  width: min(420px, calc(100vw - var(--sidebar-col1-width) - var(--sidebar-col2-width) - 80px));
+  margin-top: 20px;
+}
+#clock-progress-bar { height: 4px; background: var(--ios-separator); border-radius: 2px; overflow: hidden; }
+#clock-progress-fill { height: 100%; background: var(--ios-blue); border-radius: 2px; transition: width 0.3s linear; width: 0%; }
+#clock-repeat-indicator { margin-top: 8px; font-size: 11px; color: var(--ios-text-secondary); display: flex; gap: 12px; }
+
+#no-group-selected { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ios-text-tertiary); gap: 8px; }
+#no-group-selected .icon { font-size: 48px; opacity: 0.4; }
+#no-group-selected .text { font-size: 15px; font-weight: 400; }
+
+/* ===== Modal / Sheet ===== */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal-sheet {
+  background: var(--ios-card); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  width: 400px; max-width: 90vw; max-height: 85vh; overflow-y: auto;
+  animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; border-bottom: 1px solid var(--ios-separator); }
+.modal-title { font-size: 17px; font-weight: 600; }
+.modal-close { width: 28px; height: 28px; border-radius: 50%; background: var(--ios-bg); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--ios-text-secondary); transition: all var(--transition-fast); }
+.modal-close:hover { background: var(--ios-separator); }
+
+.modal-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 12px; font-weight: 600; color: var(--ios-text-secondary); text-transform: uppercase; letter-spacing: 0.3px; }
+.form-input { padding: 10px 14px; background: var(--ios-bg); border-radius: var(--ios-radius-xs); font-size: 15px; border: 1.5px solid transparent; transition: all var(--transition-fast); }
+.form-input:focus { border-color: var(--ios-blue); background: #fff; }
+
+.form-row { display: flex; gap: 10px; }
+.form-row > * { flex: 1; }
+
+/* Duration input with min/sec labels */
+.duration-input-group {
+  display: flex; gap: 8px; align-items: center;
+}
+.duration-input-wrap {
+  flex: 1; display: flex; align-items: center; gap: 4px;
+  background: var(--ios-bg); border-radius: var(--ios-radius-xs); padding: 6px 10px;
+  border: 1.5px solid transparent; transition: all var(--transition-fast);
+}
+.duration-input-wrap:focus-within { border-color: var(--ios-blue); background: #fff; }
+.duration-input-wrap input {
+  width: 50px; text-align: right; font-size: 18px; font-weight: 500;
+  font-variant-numeric: tabular-nums; padding: 2px 0;
+}
+.duration-input-wrap .unit-label {
+  font-size: 12px; color: var(--ios-text-secondary); font-weight: 500; flex-shrink: 0;
+}
+
+/* Audio upload */
+.audio-upload-area {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  background: var(--ios-bg); border-radius: var(--ios-radius-xs);
+  border: 1.5px dashed var(--ios-text-tertiary); cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.audio-upload-area:hover { border-color: var(--ios-blue); background: var(--ios-blue-light); }
+.audio-upload-area.has-audio { border-style: solid; border-color: var(--ios-green); background: var(--ios-green-light); }
+.audio-info { flex: 1; min-width: 0; }
+.audio-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.audio-size { font-size: 11px; color: var(--ios-text-secondary); }
+.audio-remove-btn { font-size: 12px; color: var(--ios-red); padding: 4px 10px; border-radius: 12px; font-weight: 500; }
+.audio-remove-btn:hover { background: var(--ios-red-light); }
+.audio-play-preview { font-size: 11px; color: var(--ios-blue); padding: 4px 10px; border-radius: 12px; font-weight: 500; }
+.audio-play-preview:hover { background: var(--ios-blue-light); }
+
+.avatar-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.avatar-option { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; border: 2px solid transparent; transition: all var(--transition-fast); color: #fff; font-weight: 600; }
+.avatar-option:hover { transform: scale(1.1); }
+.avatar-option.selected { border-color: var(--ios-blue); transform: scale(1.1); }
+
+.color-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.color-option { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: all var(--transition-fast); }
+.color-option:hover { transform: scale(1.15); }
+.color-option.selected { border-color: var(--ios-text); transform: scale(1.15); }
+
+.modal-footer { display: flex; gap: 10px; padding: 12px 20px 20px; border-top: 1px solid var(--ios-separator); }
+.btn { flex: 1; padding: 11px; border-radius: var(--ios-radius-xs); font-size: 15px; font-weight: 500; text-align: center; transition: all var(--transition-fast); }
+.btn-primary { background: var(--ios-blue); color: #fff; }
+.btn-primary:hover { opacity: 0.85; }
+.btn-primary:active { transform: scale(0.97); }
+.btn-secondary { background: var(--ios-bg); color: var(--ios-text); }
+.btn-secondary:hover { background: var(--ios-separator); }
+.btn-danger { background: var(--ios-red); color: #fff; }
+.btn-danger:hover { opacity: 0.85; }
+
+/* ===== Manage Page ===== */
+#manage-page {
+  position: fixed; inset: 0; background: var(--ios-bg); z-index: 500;
+  display: none; flex-direction: column; animation: fadeIn 0.25s ease;
+}
+#manage-page.show { display: flex; }
+#manage-header { height: var(--menu-height); display: flex; align-items: center; padding: 0 20px; background: rgba(255,255,255,0.72); backdrop-filter: blur(20px); border-bottom: 1px solid var(--ios-separator); gap: 12px; }
+#manage-back { font-size: 14px; color: var(--ios-blue); font-weight: 500; padding: 6px 10px; border-radius: 16px; }
+#manage-back:hover { background: var(--ios-blue-light); }
+#manage-title { font-size: 17px; font-weight: 600; }
+#manage-content { flex: 1; overflow-y: auto; padding: 20px; max-width: 800px; margin: 0 auto; width: 100%; }
+#manage-content::-webkit-scrollbar { width: 4px; }
+#manage-content::-webkit-scrollbar-thumb { background: var(--ios-text-tertiary); border-radius: 4px; }
+
+.manage-section { margin-bottom: 28px; }
+.manage-section-title { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+.manage-section-desc { font-size: 13px; color: var(--ios-text-secondary); margin-bottom: 16px; line-height: 1.5; }
+
+.manage-card { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--ios-card); border-radius: var(--ios-radius); box-shadow: var(--ios-shadow); margin-bottom: 10px; transition: all var(--transition-fast); }
+.manage-card:hover { box-shadow: var(--ios-shadow-lg); }
+.manage-card-icon { width: 44px; height: 44px; border-radius: var(--ios-radius-sm); display: flex; align-items: center; justify-content: center; font-size: 20px; background: var(--ios-bg); flex-shrink: 0; }
+.manage-card-info { flex: 1; min-width: 0; }
+.manage-card-name { font-size: 15px; font-weight: 500; }
+.manage-card-detail { font-size: 12px; color: var(--ios-text-secondary); margin-top: 3px; }
+.manage-card-actions { display: flex; gap: 6px; }
+.manage-card-btn { padding: 6px 14px; border-radius: 16px; font-size: 13px; font-weight: 500; transition: all var(--transition-fast); }
+.manage-card-btn.primary { background: var(--ios-blue); color: #fff; }
+.manage-card-btn.primary:hover { opacity: 0.85; }
+.manage-card-btn.secondary { background: var(--ios-bg); color: var(--ios-text); }
+.manage-card-btn.secondary:hover { background: var(--ios-separator); }
+.manage-card-btn.danger { color: var(--ios-red); }
+.manage-card-btn.danger:hover { background: var(--ios-red-light); }
+
+.manage-empty { text-align: center; padding: 40px 20px; color: var(--ios-text-tertiary); }
+.manage-empty .icon { font-size: 36px; opacity: 0.4; }
+.manage-empty .text { font-size: 14px; margin-top: 8px; }
+
+/* ===== Toast ===== */
+#toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); background: var(--ios-text); color: #fff; padding: 10px 22px; border-radius: 20px; font-size: 14px; font-weight: 500; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity var(--transition-normal); box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
+#toast.show { opacity: 1; }
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  :root { --sidebar-col1-width: 120px; --sidebar-col2-width: 180px; }
+  #clock-time { font-size: 42px; }
+  #clock-container { width: min(280px, 80vw); }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Menu Bar -->
+  <div id="menu-bar">
+    <button class="menu-btn" id="btn-manage">管理模块</button>
+    <span id="menu-title">倒计时</span>
+    <span style="width:60px"></span>
+  </div>
+
+  <!-- Main Content -->
+  <div id="main-content">
+    <!-- Sidebar Column 1 -->
+    <div id="sidebar-col1">
+      <div id="groups-header">倒计时组</div>
+      <div id="groups-list"></div>
+    </div>
+
+    <!-- Sidebar Column 2 -->
+    <div id="sidebar-col2" class="empty">
+      <div id="modules-header"><span>倒计时模块</span><span id="modules-header-actions"></span></div>
+      <div id="modules-list"></div>
+      <div id="multi-select-bar">
+        <button class="msb-btn primary" id="btn-group-modules">组合模块</button>
+        <button class="msb-btn primary" id="btn-favorite-modules" style="background:var(--ios-yellow);color:#fff;">⭐ 收藏</button>
+        <button class="msb-btn cancel" id="btn-cancel-multi">取消</button>
+      </div>
+    </div>
+
+    <!-- Clock Area -->
+    <div id="clock-area">
+      <div id="no-group-selected">
+        <div class="icon">⏱️</div>
+        <div class="text">选择或创建一个倒计时组开始</div>
+      </div>
+      <div id="clock-display" style="display:none; flex-direction:column; align-items:center;">
+        <div id="clock-container">
+          <svg id="clock-svg" viewBox="0 0 320 320">
+            <g transform="rotate(-90 160 160)">
+              <circle class="clock-bg-circle" cx="160" cy="160" r="140"/>
+              <circle id="clock-progress" class="clock-progress-ring" cx="160" cy="160" r="140" stroke-dasharray="879.65" stroke-dashoffset="0"/>
+            </g>
+            <g id="clock-ticks" transform="rotate(-90 160 160)"></g>
+          </svg>
+          <div id="clock-digital">
+            <div id="clock-time">00:00</div>
+            <div id="clock-module-label"></div>
+            <div id="clock-progress-info"></div>
+          </div>
+        </div>
+        <div id="clock-controls">
+          <button class="clock-ctrl-btn" id="btn-prev-module" title="上一个模块">◀</button>
+          <button class="clock-ctrl-btn" id="btn-play-pause" title="播放">▶</button>
+          <button class="clock-ctrl-btn" id="btn-stop" title="结束">⏹</button>
+          <button class="clock-ctrl-btn" id="btn-next-module" title="下一个模块">▶</button>
+        </div>
+        <div id="clock-progress-bar-wrap">
+          <div id="clock-progress-bar"><div id="clock-progress-fill"></div></div>
+          <div id="clock-repeat-indicator"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Manage Page -->
+<div id="manage-page">
+  <div id="manage-header">
+    <button id="manage-back">← 返回</button>
+    <span id="manage-title">管理模块</span>
+  </div>
+  <div id="manage-content">
+    <div class="manage-section">
+      <div class="manage-section-title">📦 倒计时模块组</div>
+      <div class="manage-section-desc">收藏的模块组合可以快速应用到倒计时组中。在模块列表中长按多选后组合并收藏即可保存到此。</div>
+      <div id="manage-module-groups-list"></div>
+    </div>
+    <div class="manage-section">
+      <div class="manage-section-title">📋 所有倒计时组</div>
+      <div class="manage-section-desc">查看和管理所有已创建的倒计时组及其包含的模块。</div>
+      <div id="manage-groups-overview"></div>
+    </div>
+    <div class="manage-section">
+      <div class="manage-section-title">🎵 音频管理</div>
+      <div class="manage-section-desc">管理上传的自定义提示音文件。</div>
+      <div id="manage-audio-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Container -->
+<div id="modal-container"></div>
+<!-- Toast -->
+<div id="toast"></div>
+<!-- Hidden file input for audio -->
+<input type="file" id="audio-file-input" accept="audio/*" style="display:none">
+
+<script>
+// ===== IndexedDB for Audio Storage =====
+const DB_NAME = 'CountdownAudioDB';
+const DB_VERSION = 1;
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('audio')) {
+        db.createObjectStore('audio', { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function saveAudioToDB(id, blob, name) {
+  if (!db) return Promise.reject('DB not open');
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('audio', 'readwrite');
+    const store = tx.objectStore('audio');
+    store.put({ id, blob, name, createdAt: Date.now() });
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function getAudioFromDB(id) {
+  if (!db) return Promise.reject('DB not open');
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('audio', 'readonly');
+    const store = tx.objectStore('audio');
+    const req = store.get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function deleteAudioFromDB(id) {
+  if (!db) return Promise.reject('DB not open');
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('audio', 'readwrite');
+    const store = tx.objectStore('audio');
+    store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function getAllAudioFromDB() {
+  if (!db) return Promise.reject('DB not open');
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('audio', 'readonly');
+    const store = tx.objectStore('audio');
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// ===== DATA & STATE =====
+const DEFAULT_AVATARS = ['☀️','🌙','⭐','🔥','💧','🌈','🎵','💪','🧘','🏃','📚','💼','🎯','❤️','🧠','🎨'];
+const AVATAR_COLORS = ['#007AFF','#FF9500','#FF3B30','#34C759','#AF52DE','#FFCC00','#FF2D55','#5856D6','#00C7BE','#FF6482'];
+
+function generateId() { return 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6); }
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('countdown-app-state');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('countdown-app-state', JSON.stringify({
+      groups: state.groups,
+      moduleGroupPresets: state.moduleGroupPresets,
+      selectedGroupId: state.selectedGroupId,
+    }));
+  } catch(e) {}
+}
+
+const saved = loadState();
+const state = {
+  groups: saved?.groups || [],
+  selectedGroupId: saved?.selectedGroupId || null,
+  moduleGroupPresets: saved?.moduleGroupPresets || [],
+  // Runtime
+  isPlaying: false,
+  currentModuleIndex: 0,
+  currentRepeatIndex: 0,
+  currentChildIndex: 0,
+  remainingSeconds: 0,
+  totalElapsedSeconds: 0, // total elapsed across all modules for group progress
+  timerId: null,
+  lastTickTime: null,
+  multiSelectMode: false,
+  selectedModuleIds: new Set(),
+  openMenuId: null,
+};
+
+// ===== HELPERS =====
+function formatTime(totalSeconds) {
+  if (totalSeconds < 0) totalSeconds = 0;
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+function formatDuration(seconds) {
+  if (seconds < 60) return seconds + ' sec';
+  if (seconds < 3600) return Math.floor(seconds / 60) + ' min' + (seconds % 60 ? ' ' + seconds % 60 + ' sec' : '');
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h + ' hr' + (m ? ' ' + m + ' min' : '');
+}
+
+function getSelectedGroup() {
+  return state.groups.find(g => g.id === state.selectedGroupId) || null;
+}
+
+function getCurrentModule() {
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) return null;
+  return group.modules[state.currentModuleIndex] || null;
+}
+
+function getModuleDuration(mod) {
+  if (mod.type === 'moduleGroup' && mod.children?.length) {
+    return mod.children.reduce((s, c) => s + (c.duration || 0), 0);
+  }
+  return mod.duration || 0;
+}
+
+function getCurrentChildDuration(mod) {
+  if (mod.type === 'moduleGroup' && mod.children?.length) {
+    const idx = Math.min(state.currentChildIndex, mod.children.length - 1);
+    return mod.children[idx]?.duration || 0;
+  }
+  return mod.duration || 0;
+}
+
+function getGroupTotalDuration(group) {
+  if (!group || !group.modules.length) return 0;
+  return group.modules.reduce((sum, m) => {
+    const repeats = m.repeatCount || 1;
+    if (m.type === 'moduleGroup') {
+      return sum + (m.children || []).reduce((s, c) => s + (c.duration || 0), 0) * repeats;
+    }
+    return sum + (m.duration || 0) * repeats;
+  }, 0);
+}
+
+// Calculate total elapsed across all preceding modules and current position
+function calcTotalElapsed() {
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) return 0;
+
+  let elapsed = 0;
+  for (let i = 0; i < state.currentModuleIndex; i++) {
+    const mod = group.modules[i];
+    elapsed += getModuleDuration(mod) * (mod.repeatCount || 1);
+  }
+
+  // Current module progress
+  const currentMod = getCurrentModule();
+  if (currentMod) {
+    if (currentMod.type === 'moduleGroup' && currentMod.children?.length) {
+      const children = currentMod.children;
+      for (let r = 0; r < state.currentRepeatIndex; r++) {
+        elapsed += children.reduce((s, c) => s + (c.duration || 0), 0);
+      }
+      for (let c = 0; c < state.currentChildIndex; c++) {
+        elapsed += children[c].duration || 0;
+      }
+      const childDur = children[Math.min(state.currentChildIndex, children.length - 1)]?.duration || 0;
+      elapsed += Math.max(0, childDur - state.remainingSeconds);
+    } else {
+      elapsed += (currentMod.duration || 0) * state.currentRepeatIndex;
+      elapsed += Math.max(0, (currentMod.duration || 0) - state.remainingSeconds);
+    }
+  }
+  return elapsed;
+}
+
+// ===== RENDER =====
+function render() {
+  renderGroupsList();
+  renderModulesList();
+  renderClock();
+  renderManagePage();
+  saveState();
+}
+
+// ---- Groups List ----
+function renderGroupsList() {
+  const container = document.getElementById('groups-list');
+  let html = `<button class="add-group-btn" onclick="showAddGroupModal()" title="添加倒计时组">+</button>`;
+  state.groups.forEach(group => {
+    const totalDur = getGroupTotalDuration(group);
+    const isSelected = group.id === state.selectedGroupId;
+    html += `
+      <div class="group-card ${isSelected ? 'selected' : ''}" onclick="selectGroup('${group.id}')">
+        <div class="group-avatar" style="background:${group.avatarColor || '#007AFF'}">${group.avatar || '⏱'}</div>
+        <div class="group-info">
+          <div class="group-name">${escapeHtml(group.name)}</div>
+          <div class="group-duration">${totalDur ? formatDuration(totalDur) : '无模块'}</div>
+        </div>
+        <button class="group-actions-trigger" onclick="event.stopPropagation(); toggleGroupMenu('${group.id}')">⋯</button>
+        <div class="group-actions-menu" id="group-menu-${group.id}">
+          <button class="group-action-item" onclick="event.stopPropagation(); showEditGroupModal('${group.id}')">✏️ 编辑</button>
+          <button class="group-action-item danger" onclick="event.stopPropagation(); deleteGroup('${group.id}')">🗑 删除</button>
+        </div>
+      </div>`;
+  });
+  container.innerHTML = html;
+}
+
+// ---- Modules List (redesigned) ----
+function renderModulesList() {
+  const group = getSelectedGroup();
+  const col2 = document.getElementById('sidebar-col2');
+  const list = document.getElementById('modules-list');
+  const headerActions = document.getElementById('modules-header-actions');
+
+  if (!group) {
+    col2.classList.add('empty');
+    list.innerHTML = '';
+    headerActions.innerHTML = '';
+    return;
+  }
+
+  col2.classList.remove('empty');
+  headerActions.innerHTML = `
+    <button class="module-header-btn" onclick="showAddModuleModal()">+ 添加</button>
+    ${group.modules.length > 0 ? `<button class="module-header-btn" onclick="resetModulesProgress()">↺ 重置</button>` : ''}
+  `;
+
+  if (!group.modules.length) {
+    list.innerHTML = `
+      <div id="modules-empty">还没有模块<br>点击上方按钮添加</div>
+      <button class="add-module-btn" onclick="showAddModuleModal()">+ 添加倒计时模块</button>`;
+    return;
+  }
+
+  let html = '';
+  group.modules.forEach((mod, index) => {
+    const isCurrent = index === state.currentModuleIndex;
+    const isCompleted = index < state.currentModuleIndex;
+    const isSelected = state.selectedModuleIds.has(mod.id);
+    const isGroup = mod.type === 'moduleGroup';
+    const modDuration = getModuleDuration(mod);
+
+    if (isGroup && mod.children?.length) {
+      // Module group: show header + indented children
+      html += `
+        <div class="module-group-header">
+          📁 ${escapeHtml(mod.name)} · ${formatTime(modDuration)} · 重复×${mod.repeatCount || 1}
+        </div>`;
+      mod.children.forEach((child, ci) => {
+        const isChildActive = isCurrent && state.currentChildIndex === ci;
+        html += `
+          <div class="module-card child-module ${isChildActive ? 'current' : ''}"
+               data-module-id="${mod.id}" data-child-idx="${ci}"
+               onclick="handleChildClick(event, '${mod.id}', ${index}, ${ci})">
+            <div class="module-accent" style="background:${isChildActive ? 'var(--ios-green)' : 'var(--ios-text-tertiary)'}"></div>
+            <div class="module-icon">⏱</div>
+            <div class="module-info">
+              <div class="module-name">${escapeHtml(child.name)}</div>
+            </div>
+            <div class="module-duration-display">${formatTime(child.duration || 0)}</div>
+            ${child.audioId ? '<span class="module-audio-indicator">🔔</span>' : ''}
+          </div>`;
+      });
+    } else {
+      // Single module
+      html += `
+        <div class="module-card ${isCurrent ? 'current' : ''} ${isCompleted ? 'completed' : ''} ${state.multiSelectMode ? 'multi-select-mode' : ''} ${isSelected ? 'selected' : ''}"
+             data-module-id="${mod.id}"
+             onmousedown="startLongPress(event, '${mod.id}')"
+             ontouchstart="startLongPress(event, '${mod.id}')"
+             onmouseup="cancelLongPress()"
+             ontouchend="cancelLongPress()"
+             ontouchmove="cancelLongPress()"
+             onclick="handleModuleClick(event, '${mod.id}', ${index})">
+          <div class="module-checkbox">✓</div>
+          <div class="module-accent" style="background:${getAccentColor(index)}"></div>
+          <div class="module-icon">⏱</div>
+          <div class="module-info">
+            <div class="module-name">${escapeHtml(mod.name)}</div>
+            <div class="module-meta">
+              <span class="module-badge">${formatTime(mod.duration)}</span>
+              ${mod.repeatCount > 1 ? `<span class="module-badge">↻×${mod.repeatCount}</span>` : ''}
+            </div>
+          </div>
+          <div class="module-duration-display">${formatTime(mod.duration)}</div>
+          ${mod.audioId ? '<span class="module-audio-indicator">🔔</span>' : ''}
+          ${!state.multiSelectMode ? `
+            <button class="module-actions-trigger" onclick="event.stopPropagation(); toggleModuleMenu('${mod.id}')">⋯</button>
+            <div class="module-actions-menu" id="module-menu-${mod.id}">
+              <button class="module-action-item" onclick="event.stopPropagation(); showEditModuleModal('${mod.id}')">✏️ 编辑</button>
+              <button class="module-action-item danger" onclick="event.stopPropagation(); deleteModule('${mod.id}')">🗑 删除</button>
+            </div>` : ''}
+        </div>`;
+    }
+  });
+
+  html += `<button class="add-module-btn" onclick="showAddModuleModal()">+ 添加倒计时模块</button>`;
+  list.innerHTML = html;
+
+  // Multi-select bar
+  const msb = document.getElementById('multi-select-bar');
+  msb.classList.toggle('active', state.multiSelectMode);
+}
+
+function getAccentColor(index) {
+  const colors = ['#007AFF','#FF9500','#34C759','#FF3B30','#AF52DE','#FFCC00','#5856D6','#00C7BE'];
+  return colors[index % colors.length];
+}
+
+function handleChildClick(e, moduleId, modIndex, childIdx) {
+  cancelLongPress();
+  if (state.isPlaying) stopTimer();
+  state.currentModuleIndex = modIndex;
+  state.currentRepeatIndex = 0;
+  state.currentChildIndex = childIdx;
+  const mod = findModuleById(moduleId);
+  if (mod?.children?.length) {
+    state.remainingSeconds = mod.children[childIdx]?.duration || 0;
+  }
+  closeAllMenus();
+  render();
+}
+
+// ---- Clock (entire group progress) ----
+function renderClock() {
+  const group = getSelectedGroup();
+  const noGroup = document.getElementById('no-group-selected');
+  const clockDisplay = document.getElementById('clock-display');
+  const moduleLabel = document.getElementById('clock-module-label');
+  const progressInfo = document.getElementById('clock-progress-info');
+  const timeEl = document.getElementById('clock-time');
+  const progressRing = document.getElementById('clock-progress');
+  const progressFill = document.getElementById('clock-progress-fill');
+  const repeatInd = document.getElementById('clock-repeat-indicator');
+  const playBtn = document.getElementById('btn-play-pause');
+  const stopBtn = document.getElementById('btn-stop');
+  const prevBtn = document.getElementById('btn-prev-module');
+  const nextBtn = document.getElementById('btn-next-module');
+
+  if (!group || !group.modules.length) {
+    noGroup.style.display = 'flex';
+    clockDisplay.style.display = 'none';
+    return;
+  }
+
+  noGroup.style.display = 'none';
+  clockDisplay.style.display = 'flex';
+
+  const currentMod = getCurrentModule();
+  const totalGroupDuration = getGroupTotalDuration(group);
+  const totalElapsed = calcTotalElapsed();
+
+  // Display info
+  let displayName = '';
+  if (currentMod) {
+    if (currentMod.type === 'moduleGroup' && currentMod.children?.length) {
+      const ci = Math.min(state.currentChildIndex, currentMod.children.length - 1);
+      displayName = currentMod.children[ci]?.name || currentMod.name;
+    } else {
+      displayName = currentMod.name;
+    }
+  }
+  moduleLabel.textContent = displayName || '';
+  progressInfo.textContent = totalGroupDuration > 0
+    ? `${formatTime(totalElapsed)} / ${formatTime(totalGroupDuration)}`
+    : '';
+
+  // Update time
+  timeEl.textContent = formatTime(state.remainingSeconds);
+  timeEl.classList.remove('warning', 'danger');
+  progressRing.classList.remove('warning', 'danger');
+  if (state.remainingSeconds <= 10) {
+    timeEl.classList.add('danger');
+    progressRing.classList.add('danger');
+  } else if (state.remainingSeconds <= 30) {
+    timeEl.classList.add('warning');
+    progressRing.classList.add('warning');
+  }
+
+  // Progress ring: show entire group progress
+  const circumference = 2 * Math.PI * 140;
+  if (totalGroupDuration > 0) {
+    const progress = Math.min(1, Math.max(0, totalElapsed / totalGroupDuration));
+    const offset = circumference * (1 - progress);
+    progressRing.setAttribute('stroke-dasharray', circumference);
+    progressRing.setAttribute('stroke-dashoffset', offset);
+  } else {
+    progressRing.setAttribute('stroke-dashoffset', 0);
+  }
+
+  // Progress bar
+  if (totalGroupDuration > 0) {
+    progressFill.style.width = Math.min(100, Math.max(0, (totalElapsed / totalGroupDuration) * 100)) + '%';
+  } else {
+    progressFill.style.width = '0%';
+  }
+
+  // Repeat indicator
+  if (currentMod?.type === 'moduleGroup' && currentMod.children?.length) {
+    repeatInd.innerHTML = `模块: ${state.currentChildIndex + 1}/${currentMod.children.length} · 重复: ${state.currentRepeatIndex + 1}/${currentMod.repeatCount || 1}`;
+  } else if (currentMod && currentMod.repeatCount > 1) {
+    repeatInd.innerHTML = `重复: ${state.currentRepeatIndex + 1} / ${currentMod.repeatCount}`;
+  } else {
+    repeatInd.innerHTML = '';
+  }
+
+  // Buttons
+  playBtn.innerHTML = state.isPlaying ? '⏸' : '▶';
+  playBtn.title = state.isPlaying ? '暂停' : '播放';
+  stopBtn.disabled = !state.isPlaying && state.remainingSeconds <= 0 && totalElapsed === 0;
+  prevBtn.disabled = state.currentModuleIndex === 0 && state.currentRepeatIndex === 0 && state.currentChildIndex === 0;
+  nextBtn.disabled = !hasNextModule();
+}
+
+// ---- Clock ticks ----
+let _clockTicksRendered = false;
+function renderClockTicks() {
+  if (_clockTicksRendered) return;
+  _clockTicksRendered = true;
+  const ticksGroup = document.getElementById('clock-ticks');
+  const cx = 160, cy = 160, r = 140;
+  let html = '';
+  for (let i = 0; i < 60; i++) {
+    const angle = (i / 60) * Math.PI * 2;
+    const isMajor = i % 5 === 0;
+    const innerR = isMajor ? r - 16 : r - 9;
+    const x1 = cx + innerR * Math.cos(angle);
+    const y1 = cy + innerR * Math.sin(angle);
+    const x2 = cx + r * Math.cos(angle);
+    const y2 = cy + r * Math.sin(angle);
+    html += `<line class="clock-tick ${isMajor ? 'major' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
+  ticksGroup.innerHTML = html;
+}
+
+// ---- Manage Page ----
+function renderManagePage() {
+  const container = document.getElementById('manage-module-groups-list');
+  if (!container) return;
+
+  if (!state.moduleGroupPresets.length) {
+    container.innerHTML = `<div class="manage-empty"><div class="icon">📭</div><div class="text">还没有收藏的模块组<br>在倒计时模块中长按多选后组合并收藏即可</div></div>`;
+  } else {
+    container.innerHTML = state.moduleGroupPresets.map(preset => {
+      const totalDur = (preset.modules || []).reduce((s, m) => s + (m.duration || 0), 0) * (preset.repeatCount || 1);
+      return `
+        <div class="manage-card">
+          <div class="manage-card-icon">📁</div>
+          <div class="manage-card-info">
+            <div class="manage-card-name">${escapeHtml(preset.name)} (${(preset.modules||[]).length}个模块 · 重复${preset.repeatCount||1}次)</div>
+            <div class="manage-card-detail">总时长: ${formatDuration(totalDur)} · ${(preset.modules||[]).map(m => m.name).join(' → ')}</div>
+          </div>
+          <div class="manage-card-actions">
+            <button class="manage-card-btn primary" onclick="applyPreset('${preset.id}')">应用</button>
+            <button class="manage-card-btn danger" onclick="deletePreset('${preset.id}')">删除</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Groups overview
+  const overviewContainer = document.getElementById('manage-groups-overview');
+  if (!state.groups.length) {
+    overviewContainer.innerHTML = `<div class="manage-empty"><div class="icon">📋</div><div class="text">还没有创建倒计时组</div></div>`;
+  } else {
+    overviewContainer.innerHTML = state.groups.map(group => {
+      const totalDur = getGroupTotalDuration(group);
+      return `
+        <div class="manage-card">
+          <div class="manage-card-icon" style="background:${group.avatarColor || '#007AFF'};color:#fff;border-radius:50%;">${group.avatar || '⏱'}</div>
+          <div class="manage-card-info">
+            <div class="manage-card-name">${escapeHtml(group.name)}</div>
+            <div class="manage-card-detail">${group.modules.length}个模块 · 总时长: ${totalDur ? formatDuration(totalDur) : '无'}</div>
+          </div>
+          <div class="manage-card-actions">
+            <button class="manage-card-btn secondary" onclick="selectGroupAndReturn('${group.id}')">选择</button>
+            <button class="manage-card-btn primary" onclick="editGroupFromManage('${group.id}')">编辑</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Audio management
+  renderAudioManagement();
+}
+
+async function renderAudioManagement() {
+  const container = document.getElementById('manage-audio-list');
+  if (!container) return;
+  try {
+    const allAudio = await getAllAudioFromDB();
+    if (!allAudio.length) {
+      container.innerHTML = `<div class="manage-empty"><div class="icon">🎵</div><div class="text">还没有上传自定义音频<br>在编辑模块时可以上传提示音</div></div>`;
+    } else {
+      container.innerHTML = allAudio.map(a => `
+        <div class="manage-card">
+          <div class="manage-card-icon">🔔</div>
+          <div class="manage-card-info">
+            <div class="manage-card-name">${escapeHtml(a.name || '未命名音频')}</div>
+            <div class="manage-card-detail">${formatFileSize(a.blob?.size || 0)} · ${new Date(a.createdAt).toLocaleDateString()}</div>
+          </div>
+          <div class="manage-card-actions">
+            <button class="manage-card-btn secondary" onclick="previewAudio('${a.id}')">▶ 试听</button>
+            <button class="manage-card-btn danger" onclick="deleteAudioItem('${a.id}')">删除</button>
+          </div>
+        </div>`).join('');
+    }
+  } catch(e) {
+    container.innerHTML = `<div class="manage-empty"><div class="text">加载音频列表失败</div></div>`;
+  }
+}
+
+function formatFileSize(bytes) {
+  if (!bytes) return '0 B';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+// ===== ACTIONS =====
+function selectGroup(id) {
+  closeAllMenus();
+  if (state.isPlaying) stopTimer();
+  state.selectedGroupId = id;
+  state.currentModuleIndex = 0;
+  state.currentRepeatIndex = 0;
+  state.currentChildIndex = 0;
+  const group = getSelectedGroup();
+  if (group?.modules.length) {
+    state.remainingSeconds = getCurrentChildDuration(group.modules[0]);
+  } else {
+    state.remainingSeconds = 0;
+  }
+  render();
+}
+
+function showAddGroupModal() {
+  showModal({
+    title: '新建倒计时组',
+    fields: [
+      { type: 'avatar', label: '头像', key: 'avatar', value: '⏱' },
+      { type: 'color', label: '头像颜色', key: 'avatarColor', value: '#007AFF' },
+      { type: 'text', label: '名称', key: 'name', placeholder: '输入倒计时组名称' },
+    ],
+    onSave: (data) => {
+      if (!data.name.trim()) { showToast('请输入名称'); return false; }
+      state.groups.push({
+        id: generateId(), name: data.name.trim(),
+        avatar: data.avatar, avatarColor: data.avatarColor,
+        modules: [], createdAt: Date.now(),
+      });
+      state.selectedGroupId = state.groups[state.groups.length - 1].id;
+      state.currentModuleIndex = 0; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+      state.remainingSeconds = 0;
+      render(); return true;
+    }
+  });
+}
+
+function showEditGroupModal(id) {
+  closeAllMenus();
+  const group = state.groups.find(g => g.id === id);
+  if (!group) return;
+  showModal({
+    title: '编辑倒计时组',
+    fields: [
+      { type: 'avatar', label: '头像', key: 'avatar', value: group.avatar },
+      { type: 'color', label: '头像颜色', key: 'avatarColor', value: group.avatarColor },
+      { type: 'text', label: '名称', key: 'name', value: group.name, placeholder: '输入倒计时组名称' },
+    ],
+    onSave: (data) => {
+      if (!data.name.trim()) { showToast('请输入名称'); return false; }
+      group.avatar = data.avatar; group.avatarColor = data.avatarColor; group.name = data.name.trim();
+      render(); return true;
+    }
+  });
+}
+
+function deleteGroup(id) {
+  closeAllMenus();
+  if (!confirm('确定删除这个倒计时组吗？此操作不可恢复。')) return;
+  if (state.isPlaying && state.selectedGroupId === id) stopTimer();
+  state.groups = state.groups.filter(g => g.id !== id);
+  if (state.selectedGroupId === id) {
+    state.selectedGroupId = state.groups.length ? state.groups[0].id : null;
+    state.currentModuleIndex = 0; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+    state.remainingSeconds = 0;
+  }
+  render();
+}
+
+// ---- Module CRUD ----
+function showAddModuleModal() {
+  const group = getSelectedGroup();
+  if (!group) { showToast('请先选择一个倒计时组'); return; }
+
+  let _audioFile = null;
+  showModal({
+    title: '添加倒计时模块',
+    fields: [
+      { type: 'text', label: '模块名称', key: 'name', placeholder: '输入模块名称' },
+      { type: 'duration', label: '时长', key: 'duration', value: 60 },
+      { type: 'number', label: '重复次数', key: 'repeatCount', value: 1, min: 1, max: 99 },
+      { type: 'audio', label: '结束提示音（可选）', key: 'audioId', value: '' },
+    ],
+    onSave: async (data) => {
+      if (!data.name.trim()) { showToast('请输入模块名称'); return false; }
+      let audioId = data.audioId || '';
+
+      const mod = {
+        id: generateId(), name: data.name.trim(),
+        duration: parseInt(data.duration) || 60,
+        repeatCount: parseInt(data.repeatCount) || 1,
+        type: 'single', audioId: audioId || null,
+      };
+      group.modules.push(mod);
+      if (group.modules.length === 1) {
+        state.remainingSeconds = mod.duration;
+      }
+      render(); return true;
+    }
+  });
+}
+
+function showEditModuleModal(id) {
+  closeAllMenus();
+  const group = getSelectedGroup();
+  if (!group) return;
+  const mod = findModuleById(id);
+  if (!mod) return;
+
+  if (mod.type === 'moduleGroup') {
+    showModal({
+      title: '编辑模块组',
+      fields: [
+        { type: 'text', label: '组名称', key: 'name', value: mod.name, placeholder: '输入组名称' },
+        { type: 'number', label: '重复次数', key: 'repeatCount', value: mod.repeatCount || 1, min: 1, max: 99 },
+      ],
+      onSave: (data) => {
+        if (!data.name.trim()) { showToast('请输入名称'); return false; }
+        mod.name = data.name.trim();
+        mod.repeatCount = parseInt(data.repeatCount) || 1;
+        render(); return true;
+      }
+    });
+    return;
+  }
+
+  showModal({
+    title: '编辑倒计时模块',
+    fields: [
+      { type: 'text', label: '模块名称', key: 'name', value: mod.name, placeholder: '输入模块名称' },
+      { type: 'duration', label: '时长', key: 'duration', value: mod.duration },
+      { type: 'number', label: '重复次数', key: 'repeatCount', value: mod.repeatCount || 1, min: 1, max: 99 },
+      { type: 'audio', label: '结束提示音', key: 'audioId', value: mod.audioId || '' },
+    ],
+    onSave: async (data) => {
+      if (!data.name.trim()) { showToast('请输入模块名称'); return false; }
+      mod.name = data.name.trim();
+      mod.duration = parseInt(data.duration) || 60;
+      mod.repeatCount = parseInt(data.repeatCount) || 1;
+      mod.audioId = data.audioId || null;
+      if (state.currentModuleIndex === group.modules.indexOf(mod) && !state.isPlaying) {
+        state.remainingSeconds = mod.duration;
+      }
+      render(); return true;
+    }
+  });
+}
+
+function deleteModule(id) {
+  closeAllMenus();
+  const group = getSelectedGroup();
+  if (!group) return;
+  const idx = group.modules.findIndex(m => m.id === id);
+  if (idx === -1) return;
+  if (!confirm('确定删除这个模块吗？')) return;
+
+  const wasCurrent = idx === state.currentModuleIndex;
+  group.modules.splice(idx, 1);
+
+  if (group.modules.length === 0) {
+    if (state.isPlaying) stopTimer();
+    state.currentModuleIndex = 0; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+    state.remainingSeconds = 0;
+  } else if (wasCurrent) {
+    if (state.isPlaying) stopTimer();
+    if (state.currentModuleIndex >= group.modules.length) {
+      state.currentModuleIndex = group.modules.length - 1;
+    }
+    state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+    state.remainingSeconds = getCurrentChildDuration(group.modules[state.currentModuleIndex]);
+  } else if (idx < state.currentModuleIndex) {
+    state.currentModuleIndex--;
+  }
+  render();
+}
+
+function findModuleById(id) {
+  const group = getSelectedGroup();
+  if (!group) return null;
+  return group.modules.find(m => m.id === id) || null;
+}
+
+// ---- Timer ----
+function startTimer() {
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) { showToast('没有可倒计时的模块'); return; }
+
+  if (state.remainingSeconds <= 0) {
+    const mod = getCurrentModule();
+    if (mod) {
+      state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+      if (mod.type === 'moduleGroup' && mod.children?.length) {
+        state.remainingSeconds = mod.children[0].duration || 0;
+      } else {
+        state.remainingSeconds = mod.duration || 0;
+      }
+    }
+  }
+
+  state.isPlaying = true;
+  state.lastTickTime = Date.now();
+  render();
+  tick();
+}
+
+function tick() {
+  if (!state.isPlaying) return;
+
+  const now = Date.now();
+  const elapsed = Math.floor((now - state.lastTickTime) / 1000);
+
+  if (elapsed >= 1) {
+    state.lastTickTime = now;
+    state.remainingSeconds -= elapsed;
+    if (state.remainingSeconds < 0) state.remainingSeconds = 0;
+    render();
+
+    if (state.remainingSeconds <= 0) {
+      playModuleEndSound();
+      advanceToNext();
+    }
+  }
+
+  if (state.isPlaying) {
+    state.timerId = setTimeout(tick, 250);
+  }
+}
+
+async function playModuleEndSound() {
+  const mod = getCurrentModule();
+  if (!mod) return;
+  // Check if module has custom audio
+  let audioId = mod.audioId;
+  // For module groups, check current child
+  if (mod.type === 'moduleGroup' && mod.children?.length) {
+    const ci = Math.min(state.currentChildIndex, mod.children.length - 1);
+    audioId = mod.children[ci]?.audioId || mod.audioId;
+  }
+  if (audioId) {
+    try {
+      const audioData = await getAudioFromDB(audioId);
+      if (audioData?.blob) {
+        const url = URL.createObjectURL(audioData.blob);
+        const audio = new Audio(url);
+        audio.volume = 0.8;
+        audio.play().catch(() => {});
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        return;
+      }
+    } catch(e) {}
+  }
+  // Default beep sound
+  playDefaultBeep();
+}
+
+function playDefaultBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    osc.type = 'sine';
+    gain.gain.value = 0.3;
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.4);
+  } catch(e) {}
+}
+
+function stopTimer() {
+  state.isPlaying = false;
+  if (state.timerId) { clearTimeout(state.timerId); state.timerId = null; }
+  render();
+}
+
+function endTimer() {
+  // Stop and reset to beginning
+  stopTimer();
+  state.currentModuleIndex = 0;
+  state.currentRepeatIndex = 0;
+  state.currentChildIndex = 0;
+  const group = getSelectedGroup();
+  if (group?.modules.length) {
+    state.remainingSeconds = getCurrentChildDuration(group.modules[0]);
+  }
+  render();
+  showToast('⏹ 已结束并重置');
+}
+
+function togglePlayPause() {
+  if (state.isPlaying) { stopTimer(); } else { startTimer(); }
+}
+
+function advanceToNext() {
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) { stopTimer(); return; }
+
+  const currentMod = getCurrentModule();
+  if (!currentMod) { stopTimer(); return; }
+
+  const isGroup = currentMod.type === 'moduleGroup';
+  const children = isGroup ? (currentMod.children || []) : [];
+  const maxRepeats = currentMod.repeatCount || 1;
+
+  if (isGroup && children.length > 0) {
+    if (state.currentChildIndex < children.length - 1) {
+      state.currentChildIndex++;
+      state.remainingSeconds = children[state.currentChildIndex].duration || 0;
+      render(); return;
+    }
+    state.currentChildIndex = 0;
+    if (state.currentRepeatIndex < maxRepeats - 1) {
+      state.currentRepeatIndex++;
+      state.remainingSeconds = children[0].duration || 0;
+      render(); return;
+    }
+  } else {
+    if (state.currentRepeatIndex < maxRepeats - 1) {
+      state.currentRepeatIndex++;
+      state.remainingSeconds = currentMod.duration || 0;
+      render(); return;
+    }
+  }
+
+  // Next module
+  state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+  if (state.currentModuleIndex < group.modules.length - 1) {
+    state.currentModuleIndex++;
+    const nextMod = group.modules[state.currentModuleIndex];
+    if (nextMod.type === 'moduleGroup' && nextMod.children?.length) {
+      state.remainingSeconds = nextMod.children[0].duration || 0;
+    } else {
+      state.remainingSeconds = nextMod.duration || 0;
+    }
+    render();
+  } else {
+    stopTimer();
+    state.currentModuleIndex = 0; state.currentChildIndex = 0;
+    if (group.modules[0]?.type === 'moduleGroup' && group.modules[0]?.children?.length) {
+      state.remainingSeconds = group.modules[0].children[0].duration || 0;
+    } else {
+      state.remainingSeconds = group.modules[0]?.duration || 0;
+    }
+    render();
+    showToast('🎉 所有倒计时已完成！');
+  }
+}
+
+function prevModule() {
+  if (state.isPlaying) stopTimer();
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) return;
+
+  const currentMod = getCurrentModule();
+  const isGroup = currentMod?.type === 'moduleGroup';
+  const children = isGroup ? (currentMod.children || []) : [];
+
+  if (isGroup && children.length > 0) {
+    if (state.currentChildIndex > 0) {
+      state.currentChildIndex--;
+      state.remainingSeconds = children[state.currentChildIndex].duration || 0;
+    } else if (state.currentRepeatIndex > 0) {
+      state.currentRepeatIndex--;
+      state.currentChildIndex = children.length - 1;
+      state.remainingSeconds = children[state.currentChildIndex].duration || 0;
+    } else if (state.currentModuleIndex > 0) {
+      state.currentModuleIndex--;
+      const prevMod = group.modules[state.currentModuleIndex];
+      if (prevMod.type === 'moduleGroup' && prevMod.children?.length) {
+        state.currentRepeatIndex = (prevMod.repeatCount || 1) - 1;
+        state.currentChildIndex = prevMod.children.length - 1;
+        state.remainingSeconds = prevMod.children[state.currentChildIndex].duration || 0;
+      } else {
+        state.currentRepeatIndex = (prevMod.repeatCount || 1) - 1;
+        state.currentChildIndex = 0;
+        state.remainingSeconds = prevMod.duration || 0;
+      }
+    }
+  } else {
+    if (state.currentRepeatIndex > 0) {
+      state.currentRepeatIndex--;
+      state.remainingSeconds = currentMod?.duration || 0;
+    } else if (state.currentModuleIndex > 0) {
+      state.currentModuleIndex--;
+      const prevMod = group.modules[state.currentModuleIndex];
+      if (prevMod.type === 'moduleGroup' && prevMod.children?.length) {
+        state.currentRepeatIndex = (prevMod.repeatCount || 1) - 1;
+        state.currentChildIndex = prevMod.children.length - 1;
+        state.remainingSeconds = prevMod.children[state.currentChildIndex].duration || 0;
+      } else {
+        state.currentRepeatIndex = (prevMod.repeatCount || 1) - 1;
+        state.currentChildIndex = 0;
+        state.remainingSeconds = prevMod.duration || 0;
+      }
+    }
+  }
+  render();
+}
+
+function nextModule() {
+  if (state.isPlaying) stopTimer();
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) return;
+
+  const currentMod = getCurrentModule();
+  if (!currentMod) return;
+  const isGroup = currentMod.type === 'moduleGroup';
+  const children = isGroup ? (currentMod.children || []) : [];
+  const maxRepeats = currentMod.repeatCount || 1;
+
+  if (isGroup && children.length > 0) {
+    if (state.currentChildIndex < children.length - 1) {
+      state.currentChildIndex++;
+      state.remainingSeconds = children[state.currentChildIndex].duration || 0;
+    } else if (state.currentRepeatIndex < maxRepeats - 1) {
+      state.currentRepeatIndex++; state.currentChildIndex = 0;
+      state.remainingSeconds = children[0].duration || 0;
+    } else if (state.currentModuleIndex < group.modules.length - 1) {
+      state.currentModuleIndex++; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+      const nextMod = group.modules[state.currentModuleIndex];
+      state.remainingSeconds = nextMod.type === 'moduleGroup' && nextMod.children?.length
+        ? nextMod.children[0].duration || 0 : nextMod.duration || 0;
+    }
+  } else {
+    if (state.currentRepeatIndex < maxRepeats - 1) {
+      state.currentRepeatIndex++;
+      state.remainingSeconds = currentMod.duration || 0;
+    } else if (state.currentModuleIndex < group.modules.length - 1) {
+      state.currentModuleIndex++; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+      const nextMod = group.modules[state.currentModuleIndex];
+      state.remainingSeconds = nextMod.type === 'moduleGroup' && nextMod.children?.length
+        ? nextMod.children[0].duration || 0 : nextMod.duration || 0;
+    }
+  }
+  render();
+}
+
+function hasNextModule() {
+  const group = getSelectedGroup();
+  if (!group || !group.modules.length) return false;
+  const mod = getCurrentModule();
+  if (!mod) return false;
+  if (mod.type === 'moduleGroup' && mod.children?.length) {
+    if (state.currentChildIndex < mod.children.length - 1) return true;
+    if (state.currentRepeatIndex < (mod.repeatCount || 1) - 1) return true;
+    return state.currentModuleIndex < group.modules.length - 1;
+  }
+  if (state.currentRepeatIndex < (mod.repeatCount || 1) - 1) return true;
+  return state.currentModuleIndex < group.modules.length - 1;
+}
+
+function resetModulesProgress() {
+  if (state.isPlaying) stopTimer();
+  state.currentModuleIndex = 0; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+  const group = getSelectedGroup();
+  if (group?.modules.length) {
+    state.remainingSeconds = getCurrentChildDuration(group.modules[0]);
+  }
+  render();
+}
+
+// ---- Multi-select ----
+let _longPressTimer = null;
+function startLongPress(e, moduleId) {
+  if (state.multiSelectMode) return;
+  _longPressTimer = setTimeout(() => { activateMultiSelect(moduleId); _longPressTimer = null; }, 500);
+}
+function cancelLongPress() {
+  if (_longPressTimer) { clearTimeout(_longPressTimer); _longPressTimer = null; }
+}
+
+function handleModuleClick(e, moduleId, index) {
+  cancelLongPress();
+  if (state.multiSelectMode) { e.stopPropagation(); toggleModuleSelection(moduleId); return; }
+  if (state.isPlaying) stopTimer();
+  state.currentModuleIndex = index; state.currentRepeatIndex = 0; state.currentChildIndex = 0;
+  const mod = findModuleById(moduleId);
+  if (mod) state.remainingSeconds = getCurrentChildDuration(mod);
+  closeAllMenus(); render();
+}
+
+function activateMultiSelect(firstModuleId) {
+  state.multiSelectMode = true;
+  state.selectedModuleIds = new Set([firstModuleId]);
+  closeAllMenus(); stopTimer(); render();
+}
+
+function toggleModuleSelection(moduleId) {
+  if (state.selectedModuleIds.has(moduleId)) {
+    state.selectedModuleIds.delete(moduleId);
+    if (state.selectedModuleIds.size === 0) state.multiSelectMode = false;
+  } else {
+    state.selectedModuleIds.add(moduleId);
+  }
+  render();
+}
+
+function cancelMultiSelect() { state.multiSelectMode = false; state.selectedModuleIds = new Set(); render(); }
+
+function groupSelectedModules() {
+  const group = getSelectedGroup();
+  if (!group || state.selectedModuleIds.size < 2) { showToast('请至少选择2个模块'); return; }
+
+  const selectedIds = [...state.selectedModuleIds];
+  const selectedMods = selectedIds.map(id => group.modules.find(m => m.id === id)).filter(Boolean);
+
+  showModal({
+    title: '组合模块',
+    fields: [
+      { type: 'text', label: '组名称', key: 'name', value: selectedMods.map(m => m.name).join(' + '), placeholder: '输入组名称' },
+      { type: 'number', label: '组重复次数', key: 'repeatCount', value: 1, min: 1, max: 99 },
+    ],
+    onSave: (data) => {
+      if (!data.name.trim()) { showToast('请输入组名称'); return false; }
+      const moduleGroup = {
+        id: generateId(), name: data.name.trim(), type: 'moduleGroup',
+        children: selectedMods.map(m => ({ id: m.id, name: m.name, duration: m.duration || 0, audioId: m.audioId || null })),
+        repeatCount: parseInt(data.repeatCount) || 1,
+      };
+      const firstIdx = Math.min(...selectedIds.map(id => group.modules.findIndex(m => m.id === id)));
+      const sortedIndices = selectedIds.map(id => group.modules.findIndex(m => m.id === id)).sort((a,b) => b-a);
+      sortedIndices.forEach(idx => group.modules.splice(idx, 1));
+      group.modules.splice(firstIdx, 0, moduleGroup);
+      state.multiSelectMode = false; state.selectedModuleIds = new Set();
+      if (state.currentModuleIndex >= group.modules.length) state.currentModuleIndex = group.modules.length - 1;
+      if (state._pendingFavorite) { state._pendingFavorite = false; favoriteModuleGroup(moduleGroup.id); }
+      render(); showToast('✅ 模块组合成功'); return true;
+    }
+  });
+}
+
+function favoriteModuleGroup(moduleId) {
+  closeAllMenus();
+  const group = getSelectedGroup();
+  if (!group) return;
+  const mod = group.modules.find(m => m.id === moduleId);
+  if (!mod || mod.type !== 'moduleGroup') { showToast('只能收藏模块组'); return; }
+  const exists = state.moduleGroupPresets.find(p =>
+    p.name === mod.name && JSON.stringify(p.modules) === JSON.stringify(mod.children) && p.repeatCount === mod.repeatCount
+  );
+  if (exists) { showToast('该模块组已收藏'); return; }
+  state.moduleGroupPresets.push({
+    id: generateId(), name: mod.name,
+    modules: JSON.parse(JSON.stringify(mod.children)),
+    repeatCount: mod.repeatCount || 1, isFavorite: true, createdAt: Date.now(),
+  });
+  render(); showToast('⭐ 已收藏到管理界面');
+}
+
+function applyPreset(presetId) {
+  const group = getSelectedGroup();
+  if (!group) { showToast('请先在主页选择一个倒计时组'); closeManagePage(); return; }
+  const preset = state.moduleGroupPresets.find(p => p.id === presetId);
+  if (!preset) return;
+  const newMods = preset.modules.map(m => ({
+    id: generateId(), name: m.name, duration: m.duration || 0,
+    repeatCount: 1, type: 'single',
+  }));
+  if (preset.repeatCount > 1 || preset.modules.length > 1) {
+    group.modules.push({ id: generateId(), name: preset.name, type: 'moduleGroup', children: newMods, repeatCount: preset.repeatCount || 1 });
+  } else {
+    group.modules.push(...newMods);
+  }
+  if (group.modules.length === 1) state.remainingSeconds = getCurrentChildDuration(group.modules[0]);
+  closeManagePage(); render(); showToast('✅ 已应用模块组');
+}
+
+function deletePreset(presetId) {
+  if (!confirm('确定删除这个收藏的模块组吗？')) return;
+  state.moduleGroupPresets = state.moduleGroupPresets.filter(p => p.id !== presetId);
+  render();
+}
+
+// ---- Menus ----
+function toggleGroupMenu(id) {
+  const wasOpen = state.openMenuId === ('group-' + id);
+  closeAllMenus();
+  if (!wasOpen) { state.openMenuId = 'group-' + id; document.getElementById('group-menu-' + id)?.classList.add('show'); }
+}
+function toggleModuleMenu(id) {
+  const wasOpen = state.openMenuId === ('module-' + id);
+  closeAllMenus();
+  if (!wasOpen) { state.openMenuId = 'module-' + id; document.getElementById('module-menu-' + id)?.classList.add('show'); }
+}
+function closeAllMenus() {
+  if (state.openMenuId) {
+    document.querySelector('.group-actions-menu.show, .module-actions-menu.show')?.classList.remove('show');
+    state.openMenuId = null;
+  }
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.group-actions-trigger') && !e.target.closest('.module-actions-trigger')) closeAllMenus();
+});
+
+// ---- Manage Page ----
+function showManagePage() {
+  if (state.multiSelectMode) cancelMultiSelect();
+  closeAllMenus();
+  document.getElementById('manage-page').classList.add('show');
+  renderManagePage();
+}
+function closeManagePage() {
+  document.getElementById('manage-page').classList.remove('show');
+  state._pendingFavorite = false;
+  render();
+}
+function selectGroupAndReturn(id) { selectGroup(id); closeManagePage(); }
+function editGroupFromManage(id) { closeManagePage(); selectGroup(id); setTimeout(() => showEditGroupModal(id), 300); }
+
+// ---- Modal System ----
+let _modalAudioFile = null;
+let _modalAudioId = '';
+
+function showModal(opts) {
+  _modalAudioFile = null;
+  _modalAudioId = '';
+  const container = document.getElementById('modal-container');
+  let fieldsHtml = '';
+
+  opts.fields.forEach(f => {
+    fieldsHtml += `<div class="form-group"><label class="form-label">${f.label}</label>`;
+    switch (f.type) {
+      case 'text':
+        fieldsHtml += `<input class="form-input" id="modal-field-${f.key}" type="text" value="${escapeHtml(f.value || '')}" placeholder="${f.placeholder || ''}">`;
+        break;
+      case 'number':
+        fieldsHtml += `<input class="form-input" id="modal-field-${f.key}" type="number" value="${f.value || 1}" min="${f.min || 1}" max="${f.max || 999}" style="width:100px">`;
+        break;
+      case 'duration':
+        const totalSec = parseInt(f.value) || 60;
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        fieldsHtml += `<div class="duration-input-group">
+          <div class="duration-input-wrap">
+            <input id="modal-field-${f.key}-min" type="number" value="${mins}" min="0" max="999" placeholder="0">
+            <span class="unit-label">min</span>
+          </div>
+          <div class="duration-input-wrap">
+            <input id="modal-field-${f.key}-sec" type="number" value="${secs}" min="0" max="59" placeholder="0">
+            <span class="unit-label">sec</span>
+          </div>
+        </div>`;
+        break;
+      case 'avatar':
+        fieldsHtml += `<div class="avatar-picker">${DEFAULT_AVATARS.map(a =>
+          `<button class="avatar-option ${a === f.value ? 'selected' : ''}" style="background:#007AFF" onclick="selectModalAvatar(this, '${a}', '${f.key}'); return false;">${a}</button>`
+        ).join('')}</div>`;
+        fieldsHtml += `<input type="hidden" id="modal-field-${f.key}" value="${escapeHtml(f.value || '')}">`;
+        break;
+      case 'color':
+        fieldsHtml += `<div class="color-picker">${AVATAR_COLORS.map(c =>
+          `<button class="color-option ${c === f.value ? 'selected' : ''}" style="background:${c}" onclick="selectModalColor(this, '${c}', '${f.key}'); return false;"></button>`
+        ).join('')}</div>`;
+        fieldsHtml += `<input type="hidden" id="modal-field-${f.key}" value="${f.value || '#007AFF'}">`;
+        break;
+      case 'audio':
+        _modalAudioId = f.value || '';
+        const hasAudio = !!f.value;
+        fieldsHtml += `<div id="modal-audio-area">
+          <div class="audio-upload-area ${hasAudio ? 'has-audio' : ''}" onclick="triggerAudioUpload()">
+            <span>${hasAudio ? '🔔' : '🎵'}</span>
+            <div class="audio-info">
+              <div class="audio-name">${hasAudio ? '已设置提示音' : '点击上传音频文件'}</div>
+              <div class="audio-size">${hasAudio ? '已上传' : '支持 MP3、WAV 等格式'}</div>
+            </div>
+            ${hasAudio ? `<button class="audio-play-preview" onclick="event.stopPropagation(); previewAudio('${f.value}')">▶ 试听</button>
+            <button class="audio-remove-btn" onclick="event.stopPropagation(); removeModalAudio('${f.key}')">移除</button>` : ''}
+          </div>
+        </div>`;
+        fieldsHtml += `<input type="hidden" id="modal-field-${f.key}" value="${f.value || ''}">`;
+        break;
+    }
+    fieldsHtml += '</div>';
+  });
+
+  container.innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <span class="modal-title">${opts.title}</span>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">${fieldsHtml}</div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+          <button class="btn btn-primary" id="modal-save-btn">保存</button>
+        </div>
+      </div>
+    </div>`;
+
+  // Set up audio file input handler
+  const fileInput = document.getElementById('audio-file-input');
+  fileInput.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    _modalAudioFile = file;
+    // Save to IndexedDB immediately
+    try {
+      const audioId = generateId();
+      await saveAudioToDB(audioId, file, file.name);
+      _modalAudioId = audioId;
+      // Update all audio fields
+      document.querySelectorAll('[id^="modal-field-"][id$="-audioId"], [id="modal-field-audioId"]').forEach(el => {
+        if (el && el.id && el.id.includes('audio')) el.value = audioId;
+      });
+      // Update UI
+      const area = document.getElementById('modal-audio-area');
+      if (area) {
+        area.innerHTML = `
+          <div class="audio-upload-area has-audio" onclick="triggerAudioUpload()">
+            <span>🔔</span>
+            <div class="audio-info">
+              <div class="audio-name">${escapeHtml(file.name)}</div>
+              <div class="audio-size">${formatFileSize(file.size)}</div>
+            </div>
+            <button class="audio-play-preview" onclick="event.stopPropagation(); previewAudio('${audioId}')">▶ 试听</button>
+            <button class="audio-remove-btn" onclick="event.stopPropagation(); removeModalAudio()">移除</button>
+          </div>`;
+      }
+    } catch(err) {
+      showToast('音频保存失败: ' + err.message);
+    }
+  };
+
+  document.getElementById('modal-save-btn').onclick = async () => {
+    const data = {};
+    let hasError = false;
+    opts.fields.forEach(f => {
+      if (f.type === 'duration') {
+        const minEl = document.getElementById(`modal-field-${f.key}-min`);
+        const secEl = document.getElementById(`modal-field-${f.key}-sec`);
+        const mins = parseInt(minEl?.value || 0);
+        const secs = parseInt(secEl?.value || 0);
+        data[f.key] = mins * 60 + secs;
+        if (data[f.key] <= 0) hasError = true;
+      } else if (f.type === 'audio') {
+        data[f.key] = _modalAudioId || document.getElementById(`modal-field-${f.key}`)?.value || '';
+      } else {
+        data[f.key] = document.getElementById(`modal-field-${f.key}`)?.value || '';
+      }
+    });
+    if (hasError) { showToast('时长必须大于0秒'); return; }
+    if (opts.onSave(data)) closeModal();
+  };
+}
+
+function triggerAudioUpload() {
+  document.getElementById('audio-file-input').click();
+}
+
+function removeModalAudio() {
+  _modalAudioFile = null;
+  const oldId = _modalAudioId;
+  _modalAudioId = '';
+  document.querySelectorAll('[id^="modal-field-"][id$="-audioId"], [id="modal-field-audioId"]').forEach(el => {
+    if (el && el.id && el.id.includes('audio')) el.value = '';
+  });
+  const area = document.getElementById('modal-audio-area');
+  if (area) {
+    area.innerHTML = `
+      <div class="audio-upload-area" onclick="triggerAudioUpload()">
+        <span>🎵</span>
+        <div class="audio-info">
+          <div class="audio-name">点击上传音频文件</div>
+          <div class="audio-size">支持 MP3、WAV 等格式</div>
+        </div>
+      </div>`;
+  }
+  // Clean up old audio from DB if it was newly added
+  if (oldId) {
+    deleteAudioFromDB(oldId).catch(() => {});
+  }
+}
+
+async function previewAudio(audioId) {
+  try {
+    const audioData = await getAudioFromDB(audioId);
+    if (audioData?.blob) {
+      const url = URL.createObjectURL(audioData.blob);
+      const audio = new Audio(url);
+      audio.play().catch(() => showToast('播放失败'));
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+  } catch(e) { showToast('无法播放音频'); }
+}
+
+async function deleteAudioItem(audioId) {
+  if (!confirm('确定删除这个音频文件吗？')) return;
+  await deleteAudioFromDB(audioId);
+  // Also clear references in modules
+  state.groups.forEach(group => {
+    group.modules.forEach(mod => {
+      if (mod.audioId === audioId) mod.audioId = null;
+      if (mod.type === 'moduleGroup' && mod.children) {
+        mod.children.forEach(child => { if (child.audioId === audioId) child.audioId = null; });
+      }
+    });
+  });
+  render();
+  showToast('音频已删除');
+}
+
+window.selectModalAvatar = function(btn, avatar, key) {
+  btn.parentElement.querySelectorAll('.avatar-option').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('modal-field-' + key).value = avatar;
+};
+window.selectModalColor = function(btn, color, key) {
+  btn.parentElement.querySelectorAll('.color-option').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('modal-field-' + key).value = color;
+};
+
+function closeModal() {
+  document.getElementById('modal-container').innerHTML = '';
+  _modalAudioFile = null;
+  _modalAudioId = '';
+}
+
+// ---- Toast ----
+let _toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div'); div.textContent = str; return div.innerHTML;
+}
+
+// ===== EVENT BINDINGS =====
+document.getElementById('btn-manage').addEventListener('click', showManagePage);
+document.getElementById('manage-back').addEventListener('click', closeManagePage);
+document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+document.getElementById('btn-stop').addEventListener('click', endTimer);
+document.getElementById('btn-prev-module').addEventListener('click', prevModule);
+document.getElementById('btn-next-module').addEventListener('click', nextModule);
+document.getElementById('btn-group-modules').addEventListener('click', groupSelectedModules);
+document.getElementById('btn-favorite-modules').addEventListener('click', () => {
+  if (state.selectedModuleIds.size < 2) { showToast('请至少选择2个模块先进行组合'); return; }
+  state._pendingFavorite = true;
+  groupSelectedModules();
+});
+document.getElementById('btn-cancel-multi').addEventListener('click', cancelMultiSelect);
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  switch (e.code) {
+    case 'Space': e.preventDefault(); togglePlayPause(); break;
+    case 'ArrowLeft': e.preventDefault(); prevModule(); break;
+    case 'ArrowRight': e.preventDefault(); nextModule(); break;
+    case 'Escape': closeAllMenus(); if (state.multiSelectMode) cancelMultiSelect(); closeModal(); break;
+  }
+});
+
+// Tab visibility
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.isPlaying) {
+    state._hiddenTime = Date.now();
+  } else if (!document.hidden && state.isPlaying && state._hiddenTime) {
+    const elapsed = Math.floor((Date.now() - state._hiddenTime) / 1000);
+    if (elapsed > 0) {
+      state.remainingSeconds -= elapsed;
+      if (state.remainingSeconds < 0) state.remainingSeconds = 0;
+      state.lastTickTime = Date.now();
+      render();
+      if (state.remainingSeconds <= 0) advanceToNext();
+    }
+    state._hiddenTime = null;
+  }
+});
+
+// ===== INIT =====
+async function init() {
+  await openDB();
+  renderClockTicks();
+  if (state.selectedGroupId) {
+    const group = getSelectedGroup();
+    if (group?.modules.length) {
+      const mod = group.modules[state.currentModuleIndex] || group.modules[0];
+      if (mod) state.remainingSeconds = getCurrentChildDuration(mod);
+    }
+  }
+  render();
+}
+
+init();
+</script>
+
+</body>
+</html>
